@@ -1,0 +1,355 @@
+--[[
+    99 Nights in the Forest - Roblox Edition
+    Version: 0.1.337
+    
+    Minimum viable script that delivers maximum survival-breaking power.
+    Fragile but impactful - users will tolerate bugs for the edge.
+    
+    WARNING: This script may be detected by anti-cheat systems.
+    Use at your own risk.
+]]--
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+
+-- Script State
+local ForestScript = {
+    Version = "0.1.337",
+    Active = false,
+    Features = {
+        GodMode = false,
+        InfiniteStamina = false,
+        SpeedHack = false,
+        NoClip = false,
+        UnlimitedResources = false
+    },
+    Connections = {},
+    OriginalValues = {}
+}
+
+-- Utility Functions
+local function Log(message, type)
+    local prefix = "[99NIGHTS] "
+    local color = type == "error" and "\27[31m" or type == "success" and "\27[32m" or type == "warning" and "\27[33m" or "\27[37m"
+    print(color .. prefix .. tostring(message) .. "\27[0m")
+end
+
+local function SafeCall(func, ...)
+    local success, result = pcall(func, ...)
+    if not success then
+        Log("Error: " .. tostring(result), "error")
+        return false
+    end
+    return true, result
+end
+
+-- Core Features
+local function EnableGodMode()
+    if ForestScript.Features.GodMode then return end
+    
+    SafeCall(function()
+        -- Store original health
+        ForestScript.OriginalValues.MaxHealth = Humanoid.MaxHealth
+        ForestScript.OriginalValues.Health = Humanoid.Health
+        
+        -- Set god mode
+        Humanoid.MaxHealth = math.huge
+        Humanoid.Health = math.huge
+        
+        -- Prevent damage
+        ForestScript.Connections.GodMode = Humanoid.HealthChanged:Connect(function()
+            if Humanoid.Health < Humanoid.MaxHealth then
+                Humanoid.Health = Humanoid.MaxHealth
+            end
+        end)
+        
+        ForestScript.Features.GodMode = true
+        Log("God Mode activated - You are now invincible", "success")
+    end)
+end
+
+local function DisableGodMode()
+    if not ForestScript.Features.GodMode then return end
+    
+    SafeCall(function()
+        if ForestScript.Connections.GodMode then
+            ForestScript.Connections.GodMode:Disconnect()
+            ForestScript.Connections.GodMode = nil
+        end
+        
+        -- Restore original values
+        Humanoid.MaxHealth = ForestScript.OriginalValues.MaxHealth or 100
+        Humanoid.Health = ForestScript.OriginalValues.Health or 100
+        
+        ForestScript.Features.GodMode = false
+        Log("God Mode deactivated", "warning")
+    end)
+end
+
+local function EnableInfiniteStamina()
+    if ForestScript.Features.InfiniteStamina then return end
+    
+    SafeCall(function()
+        -- Find stamina-related attributes
+        local stamina = Character:GetAttribute("Stamina") or Character:GetAttribute("Energy")
+        if stamina then
+            ForestScript.OriginalValues.Stamina = stamina
+            Character:SetAttribute("Stamina", math.huge)
+            Character:SetAttribute("Energy", math.huge)
+        end
+        
+        ForestScript.Features.InfiniteStamina = true
+        Log("Infinite Stamina enabled", "success")
+    end)
+end
+
+local function EnableSpeedHack(multiplier)
+    multiplier = multiplier or 2
+    if ForestScript.Features.SpeedHack then return end
+    
+    SafeCall(function()
+        ForestScript.OriginalValues.WalkSpeed = Humanoid.WalkSpeed
+        ForestScript.OriginalValues.JumpPower = Humanoid.JumpPower
+        
+        Humanoid.WalkSpeed = Humanoid.WalkSpeed * multiplier
+        Humanoid.JumpPower = Humanoid.JumpPower * multiplier
+        
+        ForestScript.Features.SpeedHack = true
+        Log("Speed hack enabled (x" .. multiplier .. ")", "success")
+    end)
+end
+
+local function EnableNoClip()
+    if ForestScript.Features.NoClip then return end
+    
+    SafeCall(function()
+        ForestScript.Connections.NoClip = RunService.Stepped:Connect(function()
+            for _, part in pairs(Character:GetChildren()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end)
+        
+        ForestScript.Features.NoClip = true
+        Log("NoClip enabled - Walk through walls", "success")
+    end)
+end
+
+local function DisableNoClip()
+    if not ForestScript.Features.NoClip then return end
+    
+    SafeCall(function()
+        if ForestScript.Connections.NoClip then
+            ForestScript.Connections.NoClip:Disconnect()
+            ForestScript.Connections.NoClip = nil
+        end
+        
+        for _, part in pairs(Character:GetChildren()) do
+            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                part.CanCollide = true
+            end
+        end
+        
+        ForestScript.Features.NoClip = false
+        Log("NoClip disabled", "warning")
+    end)
+end
+
+local function TeleportTo(x, y, z)
+    SafeCall(function()
+        local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
+        if HumanoidRootPart then
+            HumanoidRootPart.CFrame = CFrame.new(x, y, z)
+            Log("Teleported to (" .. x .. ", " .. y .. ", " .. z .. ")", "success")
+        else
+            Log("Cannot teleport - HumanoidRootPart not found", "error")
+        end
+    end)
+end
+
+local function UnlimitedResources()
+    if ForestScript.Features.UnlimitedResources then return end
+    
+    SafeCall(function()
+        -- Common resource attributes
+        local resources = {"Food", "Water", "Wood", "Stone", "Metal", "Coins", "Money", "Cash"}
+        
+        for _, resource in pairs(resources) do
+            if Character:GetAttribute(resource) then
+                ForestScript.OriginalValues[resource] = Character:GetAttribute(resource)
+                Character:SetAttribute(resource, 999999)
+            end
+            if Player:GetAttribute(resource) then
+                ForestScript.OriginalValues[resource] = Player:GetAttribute(resource)
+                Player:SetAttribute(resource, 999999)
+            end
+        end
+        
+        -- Try to find leaderstats
+        local leaderstats = Player:FindFirstChild("leaderstats")
+        if leaderstats then
+            for _, stat in pairs(leaderstats:GetChildren()) do
+                if stat:IsA("IntValue") or stat:IsA("NumberValue") then
+                    ForestScript.OriginalValues[stat.Name] = stat.Value
+                    stat.Value = 999999
+                end
+            end
+        end
+        
+        ForestScript.Features.UnlimitedResources = true
+        Log("Unlimited resources activated", "success")
+    end)
+end
+
+-- Control Interface
+local function CreateGUI()
+    SafeCall(function()
+        local ScreenGui = Instance.new("ScreenGui")
+        local Frame = Instance.new("Frame")
+        local Title = Instance.new("TextLabel")
+        local ButtonFrame = Instance.new("Frame")
+        
+        ScreenGui.Name = "ForestScript"
+        ScreenGui.Parent = Player.PlayerGui
+        ScreenGui.ResetOnSpawn = false
+        
+        Frame.Parent = ScreenGui
+        Frame.Size = UDim2.new(0, 300, 0, 400)
+        Frame.Position = UDim2.new(1, -310, 0, 10)
+        Frame.BackgroundColor3 = Color3.fromRGB(10, 25, 10)
+        Frame.BorderSizePixel = 2
+        Frame.BorderColor3 = Color3.fromRGB(0, 255, 136)
+        Frame.Active = true
+        Frame.Draggable = true
+        
+        Title.Parent = Frame
+        Title.Size = UDim2.new(1, 0, 0, 30)
+        Title.BackgroundTransparency = 1
+        Title.Text = "99 NIGHTS v0.1.337"
+        Title.TextColor3 = Color3.fromRGB(0, 255, 136)
+        Title.TextScaled = true
+        Title.Font = Enum.Font.Code
+        
+        ButtonFrame.Parent = Frame
+        ButtonFrame.Size = UDim2.new(1, -10, 1, -40)
+        ButtonFrame.Position = UDim2.new(0, 5, 0, 35)
+        ButtonFrame.BackgroundTransparency = 1
+        
+        local buttons = {
+            {name = "God Mode", func = function() 
+                if ForestScript.Features.GodMode then DisableGodMode() else EnableGodMode() end 
+            end},
+            {name = "Speed x2", func = function() EnableSpeedHack(2) end},
+            {name = "NoClip", func = function() 
+                if ForestScript.Features.NoClip then DisableNoClip() else EnableNoClip() end 
+            end},
+            {name = "Infinite Stamina", func = EnableInfiniteStamina},
+            {name = "Unlimited Resources", func = UnlimitedResources},
+            {name = "TP to (0,50,0)", func = function() TeleportTo(0, 50, 0) end},
+        }
+        
+        for i, button in pairs(buttons) do
+            local btn = Instance.new("TextButton")
+            btn.Parent = ButtonFrame
+            btn.Size = UDim2.new(1, 0, 0, 40)
+            btn.Position = UDim2.new(0, 0, 0, (i-1) * 50)
+            btn.BackgroundColor3 = Color3.fromRGB(20, 40, 20)
+            btn.BorderColor3 = Color3.fromRGB(0, 255, 136)
+            btn.Text = button.name
+            btn.TextColor3 = Color3.fromRGB(200, 255, 200)
+            btn.Font = Enum.Font.Code
+            btn.TextScaled = true
+            
+            btn.MouseButton1Click:Connect(button.func)
+        end
+        
+        Log("GUI loaded - Script interface ready", "success")
+    end)
+end
+
+-- Hotkeys
+local function SetupHotkeys()
+    SafeCall(function()
+        UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            
+            if input.KeyCode == Enum.KeyCode.F1 then
+                if ForestScript.Features.GodMode then DisableGodMode() else EnableGodMode() end
+            elseif input.KeyCode == Enum.KeyCode.F2 then
+                if ForestScript.Features.NoClip then DisableNoClip() else EnableNoClip() end
+            elseif input.KeyCode == Enum.KeyCode.F3 then
+                EnableSpeedHack(3)
+            elseif input.KeyCode == Enum.KeyCode.F4 then
+                UnlimitedResources()
+            end
+        end)
+        
+        Log("Hotkeys: F1=God, F2=NoClip, F3=Speed, F4=Resources", "success")
+    end)
+end
+
+-- Auto-features for maximum impact
+local function AutoSetup()
+    wait(2) -- Let game load
+    
+    EnableGodMode()
+    EnableInfiniteStamina() 
+    UnlimitedResources()
+    
+    Log("Auto-features enabled for maximum survival advantage", "success")
+end
+
+-- Main Execution
+local function Initialize()
+    Log("99 Nights in the Forest - Initializing...", "success")
+    Log("Build: 0.1.337 | Target: Roblox Survival Games", "success")
+    
+    ForestScript.Active = true
+    
+    CreateGUI()
+    SetupHotkeys()
+    
+    -- Auto-enable core features after delay
+    spawn(AutoSetup)
+    
+    Log("Script loaded successfully! Press F1-F4 for hotkeys", "success")
+    Log("WARNING: May be detected by anti-cheat systems", "warning")
+end
+
+-- Handle character respawn
+Player.CharacterAdded:Connect(function(newCharacter)
+    Character = newCharacter
+    Humanoid = Character:WaitForChild("Humanoid")
+    wait(1)
+    if ForestScript.Active then
+        spawn(AutoSetup)
+    end
+end)
+
+-- Start the script
+Initialize()
+
+--[[
+    USAGE:
+    1. Copy this entire script
+    2. Paste into Roblox executor (Synapse, KRNL, etc.)
+    3. Execute in any survival game
+    4. Use GUI buttons or hotkeys (F1-F4)
+    
+    FEATURES:
+    - God Mode (F1): Infinite health
+    - NoClip (F2): Walk through walls  
+    - Speed Hack (F3): 3x movement speed
+    - Unlimited Resources (F4): Max food/water/materials
+    - Auto-enable core features on spawn
+    
+    Built for edge cases who need an edge.
+]]--
